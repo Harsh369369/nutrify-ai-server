@@ -2,7 +2,51 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import path from 'path';
+import http from 'http';
+import https from 'https';
 import { fileURLToPath } from 'url';
+
+// Polyfill global fetch if not present (Node < 18) to support external API requests
+if (typeof globalThis.fetch !== 'function') {
+  globalThis.fetch = function (url, options = {}) {
+    return new Promise((resolve, reject) => {
+      const client = url.startsWith('https') ? https : http;
+      const parsedUrl = new URL(url);
+      
+      const reqOptions = {
+        method: options.method || 'GET',
+        headers: options.headers || {},
+      };
+      
+      const req = client.request(parsedUrl, reqOptions, (res) => {
+        let data = '';
+        res.on('data', (chunk) => {
+          data += chunk;
+        });
+        res.on('end', () => {
+          resolve({
+            ok: res.statusCode >= 200 && res.statusCode < 300,
+            status: res.statusCode,
+            statusText: res.statusMessage,
+            headers: {
+              get: (name) => res.headers[name.toLowerCase()]
+            },
+            json: async () => JSON.parse(data),
+            text: async () => data
+          });
+        });
+      });
+      
+      req.on('error', reject);
+      
+      if (options.body) {
+        req.write(typeof options.body === 'string' ? options.body : JSON.stringify(options.body));
+      }
+      req.end();
+    });
+  };
+}
+
 import { db, isMock } from './utils/firebase.js';
 
 import authRoutes from './routes/auth.js';

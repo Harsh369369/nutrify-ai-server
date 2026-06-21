@@ -64,8 +64,12 @@ if (!db) {
     limit() { return this; }
 
     async get() {
+      const docs = [];
       return {
-        docs: []
+        docs,
+        get empty() {
+          return docs.length === 0;
+        }
       };
     }
   }
