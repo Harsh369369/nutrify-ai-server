@@ -13,10 +13,21 @@ if (typeof globalThis.fetch !== 'function') {
       const client = url.startsWith('https') ? https : http;
       const parsedUrl = new URL(url);
       
+      const bodyData = options.body 
+        ? (typeof options.body === 'string' ? options.body : JSON.stringify(options.body))
+        : null;
+
       const reqOptions = {
         method: options.method || 'GET',
-        headers: options.headers || {},
+        headers: { ...(options.headers || {}) },
       };
+
+      if (bodyData) {
+        reqOptions.headers['Content-Length'] = Buffer.byteLength(bodyData);
+        if (!reqOptions.headers['Content-Type']) {
+          reqOptions.headers['Content-Type'] = 'application/json';
+        }
+      }
       
       const req = client.request(parsedUrl, reqOptions, (res) => {
         let data = '';
@@ -39,8 +50,8 @@ if (typeof globalThis.fetch !== 'function') {
       
       req.on('error', reject);
       
-      if (options.body) {
-        req.write(typeof options.body === 'string' ? options.body : JSON.stringify(options.body));
+      if (bodyData) {
+        req.write(bodyData);
       }
       req.end();
     });
